@@ -3,18 +3,17 @@ import type { ClassifierContext, ClassifierModel, ClassifierResult } from '@eare
 import type { ClassifyAnswer, ClassifyService } from '@/../../extensions/classify/api.ts'
 
 export const provider = 'openrouter'
-/** The decision models without a setting: the judge's was right on 36 of 38 labelled branch answers, Jev on 32 (README). */
-export const defaults = { model: 'typesafe/jev-1.14', judge: 'microsoft/microsoft-decision-1.1' }
+/** The decision model without a setting. */
+export const defaults = { model: 'typesafe/jev-1.14' }
 
-/** The models from the `classifyOpenRouter` setting, each one unset taking its default. */
+/** The model from the `classifyOpenRouter` setting, or the default when unset; other keys are ignored. */
 export function modelsOf(setting: unknown): typeof defaults {
   if (setting === undefined) return defaults
   if (!setting || typeof setting !== 'object' || Array.isArray(setting))
     throw new Error('classifyOpenRouter must be an object')
-  const { model = defaults.model, judge = defaults.judge } = setting as Record<string, unknown>
-  if (typeof model !== 'string' || typeof judge !== 'string')
-    throw new Error('classifyOpenRouter.model and .judge must be OpenRouter model ids')
-  return { model, judge }
+  const { model = defaults.model } = setting as Record<string, unknown>
+  if (typeof model !== 'string') throw new Error('classifyOpenRouter.model must be an OpenRouter model id')
+  return { model }
 }
 
 /** The part of Pi's model runtime the adapter uses. */

@@ -6,16 +6,11 @@ import type { Runtime } from './adapter.ts'
 
 const jev = defaults.model
 
-test('the setting picks each model; unset ones keep Jev for classify and Microsoft for the judge', () => {
-  assert.deepEqual(modelsOf(undefined), {
-    model: 'typesafe/jev-1.14',
-    judge: 'microsoft/microsoft-decision-1.1',
-  })
-  assert.deepEqual(modelsOf({ judge: 'typesafe/jev-1.14' }), {
-    model: 'typesafe/jev-1.14',
-    judge: 'typesafe/jev-1.14',
-  })
-  assert.throws(() => modelsOf({ model: 7 }), /OpenRouter model ids/)
+test('the setting picks the model; unset keeps Jev, a leftover judge key is ignored', () => {
+  assert.deepEqual(modelsOf(undefined), { model: 'typesafe/jev-1.14' })
+  assert.deepEqual(modelsOf({ model: 'other/model' }), { model: 'other/model' })
+  assert.deepEqual(modelsOf({ judge: 'microsoft/microsoft-decision-1.1' }), { model: 'typesafe/jev-1.14' })
+  assert.throws(() => modelsOf({ model: 7 }), /OpenRouter model id/)
   assert.throws(() => modelsOf('typesafe/jev-1.14'), /must be an object/)
 })
 
@@ -76,7 +71,7 @@ test('asks Jev on OpenRouter, zero data retention only, and returns classify’s
   ])
 })
 
-test('an error result throws its message, so callers fail and messages reports', async () => {
+test('an error result throws its message, so callers fail', async () => {
   const failed = runtime({ stopReason: 'error', errorMessage: 'System One API returned 401' })
   await assert.rejects(openRouterClassify(failed.fake, jev, respond(401)).ask(request, signal), {
     message: 'System One API returned 401',
