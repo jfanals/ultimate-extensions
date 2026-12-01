@@ -2,9 +2,8 @@
 
 Personal extensions for [Ultimate](https://github.com/HazAT/ultimate), each one installable on its own. They are user
 extensions built on Ultimate's public extension API (facets, documents, actions, services and the Solid SDK,
-`@/sdk/solid`); none changes Ultimate itself. Two exceptions: prompt-cache loads Pi's internal `cache-stats.js` from the
-Ultimate clone's `node_modules`, so a Pi upgrade in Ultimate can break it; voice replaces Ultimate's built-in voice by
-name and imports it from the clone (its README says which files it follows).
+`@/sdk/solid`); none changes Ultimate itself. One exception: prompt-cache loads Pi's internal `cache-stats.js` from the
+Ultimate clone's `node_modules`, so a Pi upgrade in Ultimate can break it.
 
 ## Requirements
 
@@ -22,11 +21,8 @@ written, and some use Solid SDK parts added after the core moved to Solid (`f3e6
 | [fleet](fleet/)                             | Every Ultimate project on the machine on one surface, with a counter of questions waiting on you.  |
 | [prompt-cache](prompt-cache/)               | Marks keep-warm pings; the status line totals cache rebuilds and warms with their cost.            |
 | [speech](speech/)                           | Local Parakeet speech to text, Underdog Woof and Kokoro text to speech, on demand; Apple Silicon.  |
-| [voice](voice/)                             | Ultimate's voice input, transcribing through a local server (`voice.transcriptionUrl`) keylessly.  |
-| [drive](drive/)                             | A phone screen to talk to @ultimate and hear its answers aloud.                                    |
 | [media](media/)                             | Audio, video, decks and text files that agents link or name in inline code play or open inline.    |
 | [image-viewer](image-viewer/)               | A full-size image steps to the conversation's previous and next image with ← and →, or a swipe.    |
-| [todos-badge](todos-badge/)                 | The To-dos tab counts what waits on you: amber while a question does, grey for only your to-dos.   |
 | [secret-keys](secret-keys/)                 | Add a secret by name, value now or later; agents ask for keys; `ultimate-secret` reads one back.   |
 | [pushover](pushover/)                       | Pushover notifications for questions, landings and @ultimate's reports while you are away.         |
 | [dream-defaults](dream-defaults/)           | Your thresholds for the two built-in dream automations, in every project, new ones included.       |
@@ -58,9 +54,6 @@ No restart: Ultimate reloads an extension when its files change.
   stay side by side as in the clone. Link project-icon too, or its `projectIcon` setting is not read.
 - **fleet** needs **tab-status** and **project-icon**: it imports `../tab-status/status.ts`, `../tab-status/ui.solid.tsx`
   and the project-icon tile. Install all three.
-- **drive** needs **speech** (Underdog Woof for its voice, Parakeet for its talk button) and **voice** for local speech to
-  text; with Ultimate's built-in voice instead it transcribes through OpenAI only.
-- **voice** needs a transcription server for its setting: **speech**, or any OpenAI-compatible one.
 - **speech** needs an Apple Silicon Mac, Python 3.12 and ffmpeg; see its README.
 - **awake** works on macOS only.
 - **secret-keys** uses Ultimate's Secrets extension; link its `ultimate-secret` script onto your PATH to read values
@@ -83,6 +76,8 @@ ULTIMATE_ROOT=/path/to/ultimate node --test */*.test.ts
 ```
 
 prompt-cache's test loads Pi, and media's test the Markdown parser, from your Ultimate clone's `node_modules`.
+
+Type-check every linked extension with your Ultimate clone's checker: `cd ~ && node ~/Desktop/src/ultimate/scripts/check-extension.ts`.
 
 ## Licence
 

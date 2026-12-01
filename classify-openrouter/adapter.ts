@@ -1,6 +1,7 @@
 /** Ultimate's classify service, answered by a decision model through Pi's runtime on OpenRouter, without a TypeSafe key. */
-import type { ClassifierContext, ClassifierModel, ClassifierResult } from '@earendil-works/pi-ai'
+import type { ClassifierContext } from '@earendil-works/pi-ai'
 import type { ClassifyAnswer, ClassifyService } from '@/../../extensions/classify/api.ts'
+import type { ExtensionHost } from '@/../../server/extensions.ts'
 
 export const provider = 'openrouter'
 /** The decision model without a setting. */
@@ -16,19 +17,8 @@ export function modelsOf(setting: unknown): typeof defaults {
   return { model }
 }
 
-/** The part of Pi's model runtime the adapter uses. */
-export type Runtime = {
-  getModelOfType(type: 'classifier', provider: string, id: string): ClassifierModel | undefined
-  classify(
-    model: ClassifierModel,
-    context: ClassifierContext,
-    options: {
-      signal: AbortSignal
-      fetch: typeof fetch
-      onPayload: (payload: unknown) => unknown
-    },
-  ): Promise<ClassifierResult>
-}
+/** Pi's model runtime, as Ultimate hands it to extensions. */
+export type Runtime = ExtensionHost['modelRuntime']
 
 export function openRouterClassify(
   runtime: Runtime,

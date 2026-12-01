@@ -1,16 +1,15 @@
 # Speech
 
 Local speech engines, started on demand and stopped when idle. Parakeet v3 turns speech into text; Underdog Woof
-(English) and Kokoro (several languages) turn text into speech for other extensions, such as [drive](../drive/).
+(English) and Kokoro (several languages) turn text into speech for other extensions.
 
 ## Requirements
 
 - **Apple Silicon Mac** (Parakeet runs on MLX).
 - **Python 3.12** with `parakeet-mlx`, `kokoro` and `soundfile` (Kokoro does not support 3.13 yet).
 - **ffmpeg** on Ultimate's `PATH`, to decode browser recordings.
-- **Speech to text in Ultimate's composer needs [voice](../voice/)** from this repository: Ultimate's built-in voice
-  transcribes with OpenAI only, while this one reads the `voice.transcriptionUrl` setting that points it here. Without
-  it, speech still serves text to speech to other extensions (the `speech` service).
+- **Speech to text** is served on a local OpenAI-compatible port for any client that points at it; Ultimate's built-in
+  voice transcribes with OpenAI only. Text to speech goes to other extensions through the `speech` service.
 
 Set it up once, in a virtual environment of its own:
 
@@ -31,7 +30,7 @@ hf download ConwayResearch/Underdog-Woof --local-dir ~/.ultimate/models/underdog
 ```
 
 Its licence (Underdog Non-Commercial 1.0) allows non-commercial use only, with credit: an app that uses it shows
-"Voice by Underdog Woof" (drive does), and anything published with its audio names "Underdog Woof" or "underdog.ai".
+"Voice by Underdog Woof", and anything published with its audio names "Underdog Woof" or "underdog.ai".
 Commercial use needs a licence from its authors.
 
 ## Settings
@@ -45,8 +44,7 @@ In `~/.ultimate/settings.json`:
     "idleMinutes": 15,
     "port": 8179,
     "woofDir": "/absolute/path/to/underdog-woof"
-  },
-  "voice": { "transcriptionUrl": "http://127.0.0.1:8179/v1/audio/transcriptions" }
+  }
 }
 ```
 
@@ -56,8 +54,6 @@ In `~/.ultimate/settings.json`:
 - `speech.port`: the local transcription port; default 8179. Read when the extension loads.
 - `speech.woofDir`: the downloaded Underdog Woof folder; default `~/.ultimate/models/underdog-woof`. Read at each
   request.
-- `voice.transcriptionUrl` (read by [voice](../voice/)): this port for Parakeet, or any other OpenAI-compatible
-  transcription server instead.
 
 ## Install, update, uninstall
 
@@ -82,12 +78,12 @@ Ultimate picks up each change live; no restart.
   longer than 2 minutes is transcribed in 2-minute chunks overlapped by 15 s, which parakeet-mlx merges: in one
   piece, 19 minutes peaked at 34.5 GB and 30 minutes killed the worker; chunked, 19 minutes take 27 s and 3.4 GB,
   30 minutes about 45 s.
-- **Text to speech** is the `speech` service, `speak(text, voice)`; drive calls it with `host.need({ name: 'speech' })`.
+- **Text to speech** is the `speech` service, `speak(text, voice)`, reached with `host.need({ name: 'speech' })`.
   The voice picks the engine: `woof:juno` or `woof:mira` is Underdog Woof (24 kHz, reads numbers, times and codes as
   spoken, same take for the same text), any other name a Kokoro voice (`af_heart`, `ef_dora`, …).
 - **Warming:** `warm(engine, voice?)` on the service starts an engine and loads its model (an empty request, queued
   like any other on the same worker), or only restarts its idle clock. Parakeet is warmed through
-  `POST /v1/speech/warm` on the port, so it is the process that serves transcription. Only drive calls it.
+  `POST /v1/speech/warm` on the port, so it is the process that serves transcription.
 - Several Ultimate processes on one Mac each load this extension; the first one to bind the port serves it, the others
   try again every 30 seconds, so one takes over when that one quits.
 

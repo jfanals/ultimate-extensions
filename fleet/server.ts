@@ -3,7 +3,10 @@ import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from 'node:
 import { join, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { defineExtension } from '@earendil-works/pi-durable'
+import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+// Ultimate's own modules, from the clone (`@` is its web/src).
+import type { ExtensionHost } from '@/../../server/extensions.ts'
+import { MessagesApi } from '@/../../extensions/messages/api.ts'
 import { tabStatus } from '../tab-status/status.ts'
 import {
   defaultRoots,
@@ -14,42 +17,11 @@ import {
   startEnv,
   validName,
 } from './model.ts'
-import type { Folder, Folders, Here, Overview, Row, Waiting } from './model.ts'
+import type { Folder, Folders, Here, Overview, Row } from './model.ts'
 
 const run = promisify(execFile)
 
-/** The parts of `ExtensionHost` (`server/extensions.ts`) this facet uses. */
-type Host = {
-  userHome: string
-  ultimateRoot: string
-  need<S>(api: { name: string; service?: S }): S
-  projects(): Promise<
-    {
-      name: string
-      root?: string
-      current: boolean
-      running?: { pid: number; url: string }
-    }[]
-  >
-  conversations(): {
-    id: number
-    ownerTaskId?: number
-    busy: boolean
-    answerAt?: number
-  }[]
-  uiState(caller: unknown): Promise<Record<string, unknown>>
-  doc(kind: string): unknown
-  harness(): {
-    snapshot(token: unknown, conversation: number, ctx: unknown): Promise<unknown>
-  }
-}
-type Ctx = { host: Host; signal: AbortSignal }
-
-// The messages service by name, as `messages/api.ts` defines it.
-const MessagesApi: {
-  name: 'messages'
-  service?: { openQuestions(ctx: unknown): Promise<Waiting[]> }
-} = { name: 'messages' }
+type Ctx = { host: ExtensionHost; signal: AbortSignal }
 
 /** How long another instance gets to answer before its row shows it as not answering. */
 const ANSWER_MS = 5000
@@ -60,13 +32,13 @@ const started = new Map<string, number>()
 const stopping = new Map<string, number>()
 
 /** This instance's own status, by tab-status's rules, and the messages waiting on the user. */
-async function here(host: Host): Promise<Here> {
+async function here(host: ExtensionHost): Promise<Here> {
   const overview = host.doc('ultimate.conversation-overview')
   const [waiting, ui, runs] = await Promise.all([
     host.need(MessagesApi).openQuestions(context),
     host.uiState(context),
     overview
-      ? (host.harness().snapshot(overview, 1, context) as Promise<{
+      ? (host.harness().snapshot(overview, ROOT_CONVERSATION_ID, context) as Promise<{
           conversations?: Record<string, { runState?: string }>
         } | null>)
       : undefined,
@@ -104,7 +76,7 @@ async function ask(url: string, signal: AbortSignal): Promise<{ here: Here } | {
 }
 
 /** This instance's own `here`, failing into a row as another instance's does, within the same limit. */
-async function local(host: Host): Promise<{ here: Here } | { error: string }> {
+async function local(host: ExtensionHost): Promise<{ here: Here } | { error: string }> {
   try {
     return { here: await withTimeout(here(host), ANSWER_MS) }
   } catch (error) {
@@ -121,7 +93,7 @@ const withTimeout = <T>(promise: Promise<T>, ms: number) =>
   ])
 
 /** Tailnet HTTPS ports by project root, from the tailscale extension's registry; none without it. */
-async function tailnetPorts(host: Host): Promise<Record<string, number>> {
+async function tailnetPorts(host: ExtensionHost): Promise<Record<string, number>> {
   // No registry (tailscale off) or an unreadable one: links then use loopback ports only.
   const registry = (await readFile(join(host.userHome, '.ultimate/tailscale.json'), 'utf8')
     .then(JSON.parse)
@@ -343,7 +315,7 @@ async function cwdOf(pid: number) {
 }
 
 /** Starts Ultimate on `root`, not a project yet, as Start does; its row shows starting once it registers. */
-async function startRoot(host: Host, root: string) {
+async function startRoot(host: ExtensionHost, root: string) {
   const name = root.split(sep).at(-1)!
   const at = started.get(root)
   if (at !== undefined && Date.now() - at < STARTING_MS)
@@ -362,7 +334,7 @@ async function startRoot(host: Host, root: string) {
  * The roots new projects come from, resolved: `fleet.roots` in `~/.ultimate/settings.json` (`~/` for the home),
  * else the folders holding the projects already on this machine. Missing folders are dropped.
  */
-async function rootsOf(host: Host, projectRoots: string[]) {
+async function rootsOf(host: ExtensionHost, projectRoots: string[]) {
   // A missing or invalid settings file (reported where settings load) counts as unset here.
   const settings = (await readFile(join(host.userHome, '.ultimate/settings.json'), 'utf8')
     .then(JSON.parse)
@@ -392,10 +364,10 @@ async function folder(root: string, path: string): Promise<Folder> {
   return { name, path, root, git, at: (head ?? own)?.mtimeMs ?? 0 }
 }
 
-const hiddenPath = (host: Host) => join(host.userHome, '.ultimate/fleet-hidden.json')
+const hiddenPath = (host: ExtensionHost) => join(host.userHome, '.ultimate/fleet-hidden.json')
 
 /** The roots of hidden projects, from `~/.ultimate/fleet-hidden.json`. */
-async function hiddenList(host: Host): Promise<string[]> {
+async function hiddenList(host: ExtensionHost): Promise<string[]> {
   // No file yet: nothing is hidden.
   const value: unknown = await readFile(hiddenPath(host), 'utf8')
     .then(JSON.parse)
@@ -405,10 +377,10 @@ async function hiddenList(host: Host): Promise<string[]> {
     : []
 }
 
-const saveHidden = (host: Host, roots: string[]) =>
+const saveHidden = (host: ExtensionHost, roots: string[]) =>
   writeFile(hiddenPath(host), JSON.stringify(roots, null, 2) + '\n')
 
-async function launch(host: Host, project: { name: string; root: string }) {
+async function launch(host: ExtensionHost, project: { name: string; root: string }) {
   const logs = join(host.userHome, '.ultimate/logs')
   await mkdir(logs, { recursive: true })
   const log = await open(join(logs, `${project.name.toLowerCase()}.log`), 'a')
