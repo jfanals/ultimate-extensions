@@ -92,11 +92,23 @@ test('daily picker independently selects least longest-window usage and leaves b
 test('a failed quota read leaves that provider unchanged without leaking the response', async () => {
   const { fetcher, patches } = proxy('pro')
   const results = await pick('test-management-key', false, fetcher)
-  assert.equal(results[0].error, 'Upstream quota: HTTP 401; priorities unchanged')
+  assert.equal(
+    results[0].error,
+    'Upstream quota: HTTP 401 for codex account pro; log in again with cliproxyapi -codex-login; priorities unchanged',
+  )
   assert.equal(results[1].account, 'b')
   assert.deepEqual(
     patches.filter(({ path }) => path === 'auth-files/fields'),
     [{ path: 'auth-files/fields', body: { name: 'claude-b.json', priority: 10 } }],
   )
   assert.ok(!JSON.stringify(results).includes('private upstream details'))
+})
+
+test('a lost Claude login names the account and its re-login command, and nothing else of the account', async () => {
+  const { fetcher } = proxy('a')
+  const [, claude] = await pick('test-management-key', true, fetcher)
+  assert.equal(
+    claude.error,
+    'Upstream quota: HTTP 401 for claude account a; log in again with cliproxyapi -claude-login; priorities unchanged',
+  )
 })

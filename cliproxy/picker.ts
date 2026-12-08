@@ -116,6 +116,10 @@ export async function pick(
               ? 'https://chatgpt.com/backend-api/wham/usage'
               : 'https://api.anthropic.com/api/oauth/usage',
         })
+        if (response.status_code === 401 || response.status_code === 403)
+          throw new Error(
+            `Upstream quota: HTTP ${response.status_code} for ${provider} account ${account.auth_index}; log in again with cliproxyapi -${provider}-login; priorities unchanged`,
+          )
         if (response.status_code !== 200)
           throw new Error(`Upstream quota: HTTP ${response.status_code}; priorities unchanged`)
         let usage

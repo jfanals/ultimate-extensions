@@ -37,6 +37,7 @@ The automation's script receives the key in its environment; it must not read or
   All backups remain enabled. The proxy's own cooldown and failover handle mid-day exhaustion; the preferred
   account can be used again when its cooldown clears. This is a daily preference, not a hard account lock.
 - Read back priorities and routing after writing. A failed quota read leaves that provider's priorities unchanged;
+  a 401 or 403 names the credential index and the re-login command (`cliproxyapi -claude-login` or `-codex-login`);
   a failed write can be partially applied and is reported. No eligible accounts leaves the previous order unchanged
   and reports exhaustion. A failure in one provider does not stop the other provider's selection.
 - Claude model-specific limits are not the general account score. The proxy handles model-specific failures.
