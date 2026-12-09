@@ -16,9 +16,9 @@ written, and some use Solid SDK parts added after the core moved to Solid (`f3e6
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | [cliproxy](cliproxy/)                       | Picks the least-used Codex and Claude account daily through a local CLIProxyAPI service.           |
 | [awake](awake/)                             | Keeps the Mac from sleeping on AC power while agents work; macOS only.                             |
-| [project-icon](project-icon/)               | Each project's tile: two initials on a colour from its name, for the favicon and Fleet rows.       |
+| [project-icon](project-icon/)               | Each project's tile: two initials on a colour from its name, for the browser tab's favicon.        |
 | [tab-status](tab-status/)                   | The browser tab's favicon and title show whether the project needs you, failed, works or answered. |
-| [fleet](fleet/)                             | Every Ultimate project on the machine on one surface, with a counter of questions waiting on you.  |
+| [fleet](fleet/)                             | Start, stop or add an Ultimate project on this machine, from a tab listing every project.          |
 | [prompt-cache](prompt-cache/)               | Marks keep-warm pings; the status line totals cache rebuilds and warms with their cost.            |
 | [speech](speech/)                           | Local Parakeet speech to text, Underdog Woof and Kokoro text to speech, on demand; Apple Silicon.  |
 | [media](media/)                             | Audio, video, decks and text files that agents link or name in inline code play or open inline.    |
@@ -51,8 +51,6 @@ No restart: Ultimate reloads an extension when its files change.
 
 - **tab-status** needs **project-icon**: it imports `../project-icon/ui.solid.tsx` for the favicon, so the folders must
   stay side by side as in the clone. Link project-icon too, or its `projectIcon` setting is not read.
-- **fleet** needs **tab-status** and **project-icon**: it imports `../tab-status/status.ts`, `../tab-status/ui.solid.tsx`
-  and the project-icon tile. Install all three.
 - **speech** needs an Apple Silicon Mac, Python 3.12 and ffmpeg; see its README.
 - **awake** works on macOS only.
 - **secret-keys** uses Ultimate's Secrets extension; link its `ultimate-secret` script onto your PATH to read values

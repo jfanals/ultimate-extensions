@@ -1,96 +1,21 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { promisify } from 'node:util'
-import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { defineExtension } from '@earendil-works/pi-durable'
 // Ultimate's own modules, from the clone (`@` is its web/src).
 import type { ExtensionHost } from '@/../../server/extensions.ts'
-import { MessagesApi } from '@/../../extensions/messages/api.ts'
-import { tabStatus } from '../tab-status/status.ts'
-import {
-  defaultRoots,
-  ordered,
-  rowState,
-  STARTING_MS,
-  STOPPING_MS,
-  startEnv,
-  validName,
-} from './model.ts'
-import type { Folder, Folders, Here, Overview, Row } from './model.ts'
+import { defaultRoots, ordered, rowState, STARTING_MS, startEnv, validName } from './model.ts'
+import type { Folder, Folders, Row } from './model.ts'
 
 const run = promisify(execFile)
 
-type Ctx = { host: ExtensionHost; signal: AbortSignal }
-
-/** How long another instance gets to answer before its row shows it as not answering. */
-const ANSWER_MS = 5000
+type Ctx = { host: ExtensionHost }
 
 /** When Start ran, by root: a row shows starting until its instance holds its lock (this process only). */
 const started = new Map<string, number>()
 /** When Stop ran, by root: a row shows stopping until its instance lets go of its lock (this process only). */
 const stopping = new Map<string, number>()
-
-/** This instance's own status, by tab-status's rules, and the messages waiting on the user. */
-async function here(host: ExtensionHost): Promise<Here> {
-  const overview = host.doc('ultimate.conversation-overview')
-  const [waiting, ui, runs] = await Promise.all([
-    host.need(MessagesApi).openQuestions(context),
-    host.uiState(context),
-    overview
-      ? (host.harness().snapshot(overview, ROOT_CONVERSATION_ID, context) as Promise<{
-          conversations?: Record<string, { runState?: string }>
-        } | null>)
-      : undefined,
-  ])
-  const conversations = host.conversations()
-  const status = tabStatus({
-    conversations,
-    runStates: Object.fromEntries(
-      Object.entries(runs?.conversations ?? {}).map(([id, row]) => [id, row.runState]),
-    ),
-    waiting: waiting.length,
-    seen: (ui['ext.conversations.seen'] ?? {}) as Record<string, number>,
-    concluded: (ui['ext.conversations.concluded'] ?? []) as number[],
-  })
-  return { status, busy: conversations.filter((c) => c.busy).length, waiting }
-}
-
-/** Another instance's `here`, over loopback with its own origin, as every instance admits. */
-async function ask(url: string, signal: AbortSignal): Promise<{ here: Here } | { error: string }> {
-  try {
-    const response = await fetch(`${url}/api/extensions/fleet/actions/here`, {
-      method: 'POST',
-      headers: {
-        Origin: new URL(url).origin,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ args: null }),
-      signal: AbortSignal.any([AbortSignal.timeout(ANSWER_MS), signal]),
-    })
-    const body = (await response.json()) as { result?: Here; error?: string }
-    return body.result ? { here: body.result } : { error: body.error ?? `HTTP ${response.status}` }
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
-/** This instance's own `here`, failing into a row as another instance's does, within the same limit. */
-async function local(host: ExtensionHost): Promise<{ here: Here } | { error: string }> {
-  try {
-    return { here: await withTimeout(here(host), ANSWER_MS) }
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
-const withTimeout = <T>(promise: Promise<T>, ms: number) =>
-  Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms).unref(),
-    ),
-  ])
 
 /** Tailnet HTTPS ports by project root, from the tailscale extension's registry; none without it. */
 async function tailnetPorts(host: ExtensionHost): Promise<Record<string, number>> {
@@ -107,64 +32,37 @@ async function tailnetPorts(host: ExtensionHost): Promise<Record<string, number>
 
 export default defineExtension({ name: 'fleet' })
 
-export const pollActions = ['here', 'overview']
-export const userActions = ['start', 'stop', 'open', 'create', 'hide', 'unhide']
+export const pollActions = ['rows']
+export const userActions = ['start', 'stop', 'open', 'create']
 export const actions = {
-  /** No arguments → `Here`: this instance's status, for another instance's overview. */
-  here: async (_args: unknown, { host }: Ctx) => here(host),
-  /** No arguments → `Overview`: every project on this machine, each with its instance's answer. */
-  overview: async (_args: unknown, { host, signal }: Ctx): Promise<Overview> => {
-    const [projects, tailnet, hiddenRoots] = await Promise.all([
-      host.projects(),
-      tailnetPorts(host),
-      hiddenList(host),
-    ])
+  /** No arguments → `Row[]`: every project on this machine, running or not, and folders just started. */
+  rows: async (_args: unknown, { host }: Ctx): Promise<Row[]> => {
+    const [projects, tailnet] = await Promise.all([host.projects(), tailnetPorts(host)])
     const now = Date.now()
-    // A hidden project shows again while it runs or starts, whoever started it.
-    const hide = (project: { root?: string; running?: unknown }) =>
-      hiddenRoots.includes(project.root!) && !project.running && !started.has(project.root!)
-    const rows = await Promise.all(
-      projects
-        .filter((project) => project.root && !hide(project))
-        .map(async (project): Promise<Row> => {
-          const root = project.root!
-          if (project.running) started.delete(root)
-          else stopping.delete(root)
-          const answer = project.current
-            ? await local(host)
-            : project.running
-              ? await ask(project.running.url, signal)
-              : undefined
-          return {
-            name: project.name,
-            root,
-            current: project.current,
-            ...rowState(!!project.running, answer, started.get(root), now, stopping.get(root)),
-            ...(project.running ? { port: Number(new URL(project.running.url).port) } : {}),
-            ...(tailnet[root] === undefined ? {} : { tailnetPort: tailnet[root] }),
-          }
-        }),
-    )
+    const rows = projects.flatMap((project): Row[] => {
+      const root = project.root
+      if (!root) return []
+      if (project.running) started.delete(root)
+      else stopping.delete(root)
+      const url = project.current ? host.system().process.url : project.running?.url
+      return [
+        {
+          name: project.name,
+          root,
+          current: project.current,
+          state: rowState(!!url, started.get(root), now, stopping.get(root)),
+          ...(url ? { url } : {}),
+          ...(tailnet[root] === undefined ? {} : { tailnetPort: tailnet[root] }),
+        },
+      ]
+    })
     // A folder just opened or created is no project until its Ultimate registers it: it shows as starting till then.
     const fresh = [...started].flatMap(([root, at]): Row[] =>
       projects.some((project) => project.root === root) || now - at >= STARTING_MS
         ? []
-        : [
-            {
-              name: root.split(sep).at(-1)!,
-              root,
-              current: false,
-              ...rowState(false, undefined, at, now),
-            },
-          ],
+        : [{ name: root.split(sep).at(-1)!, root, current: false, state: 'starting' }],
     )
-    return {
-      at: now,
-      rows: ordered([...rows, ...fresh]),
-      hidden: projects
-        .filter((project) => project.root && hide(project))
-        .map((project) => ({ name: project.name, root: project.root! })),
-    }
+    return ordered([...rows, ...fresh])
   },
   /** No arguments → `Folders`: the roots, and the folders in them that are not projects yet, most recent first. */
   folders: async (_args: unknown, { host }: Ctx): Promise<Folders> => {
@@ -258,25 +156,6 @@ export const actions = {
     }).catch(() => undefined)
     return { started: await startRoot(host, path), root: path }
   },
-  /** `{ root }` of a stopped project → `{}`: leaves it out of the list; its folder and conversations stay. User-only. */
-  hide: async (args: unknown, { host }: Ctx) => {
-    const root = (args as { root?: unknown } | null)?.root
-    const project = (await host.projects()).find((item) => item.root === root)
-    if (!project) throw new Error('Expected { root } of a project on this machine')
-    if (project.running || project.current) throw new Error('Stop the project before hiding it')
-    const hidden = await hiddenList(host)
-    await saveHidden(host, [...new Set([...hidden, project.root!])])
-    return {}
-  },
-  /** `{ root }` → `{}`: shows a hidden project again. User-only. */
-  unhide: async (args: unknown, { host }: Ctx) => {
-    const root = (args as { root?: unknown } | null)?.root
-    await saveHidden(
-      host,
-      (await hiddenList(host)).filter((item) => item !== root),
-    )
-    return {}
-  },
   /**
    * `{ root }` of a stopped project → `{ started }`: runs this clone's `bin/ultimate.ts <root> --no-open` on this
    * process's Node, detached, without this instance's ULTIMATE_* variables, logging to `~/.ultimate/logs/<name>.log`.
@@ -363,22 +242,6 @@ async function folder(root: string, path: string): Promise<Folder> {
   const own = await stat(path).catch(() => undefined)
   return { name, path, root, git, at: (head ?? own)?.mtimeMs ?? 0 }
 }
-
-const hiddenPath = (host: ExtensionHost) => join(host.userHome, '.ultimate/fleet-hidden.json')
-
-/** The roots of hidden projects, from `~/.ultimate/fleet-hidden.json`. */
-async function hiddenList(host: ExtensionHost): Promise<string[]> {
-  // No file yet: nothing is hidden.
-  const value: unknown = await readFile(hiddenPath(host), 'utf8')
-    .then(JSON.parse)
-    .catch(() => [])
-  return Array.isArray(value)
-    ? value.filter((root): root is string => typeof root === 'string')
-    : []
-}
-
-const saveHidden = (host: ExtensionHost, roots: string[]) =>
-  writeFile(hiddenPath(host), JSON.stringify(roots, null, 2) + '\n')
 
 async function launch(host: ExtensionHost, project: { name: string; root: string }) {
   const logs = join(host.userHome, '.ultimate/logs')
