@@ -55,7 +55,8 @@ the spans stay plain code.
 YouTube's keys work on one player at a time: the full-screen one, else the one you last played or clicked while at
 least half of it is on screen. Space or K plays and pauses, ← and → seek 5 seconds, J and L 10, F toggles full screen
 (video and decks) and C the captions. Captions on or off is remembered for every player. The keys never fire while you
-type in the composer or another field, and Space scrolls the page as usual when no player qualifies.
+type in the composer or another field or while a dialog such as the image viewer is open, and Space scrolls the page as
+usual when no player qualifies.
 
 ## Requirements
 

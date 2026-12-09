@@ -11,9 +11,11 @@ const onScreen = new WeakSet<Element>()
 let active: Player | undefined
 let observer: IntersectionObserver | undefined
 
-/** Controls that use these keys themselves, outside a player. */
+/**
+ * Controls that use these keys themselves, outside a player. A dialog too: the core's image viewer steps with ← and →.
+ */
 const OWN_KEYS =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="listbox"], [role="menu"], [role="tablist"], [role="radiogroup"], [role="grid"], [role="tree"]'
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="listbox"], [role="menu"], [role="tablist"], [role="radiogroup"], [role="grid"], [role="tree"], [role="dialog"]'
 
 function chosen() {
   const full = document.fullscreenElement

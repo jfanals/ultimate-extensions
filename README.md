@@ -22,7 +22,6 @@ written, and some use Solid SDK parts added after the core moved to Solid (`f3e6
 | [prompt-cache](prompt-cache/)               | Marks keep-warm pings; the status line totals cache rebuilds and warms with their cost.            |
 | [speech](speech/)                           | Local Parakeet speech to text, Underdog Woof and Kokoro text to speech, on demand; Apple Silicon.  |
 | [media](media/)                             | Audio, video, decks and text files that agents link or name in inline code play or open inline.    |
-| [image-viewer](image-viewer/)               | A full-size image steps to the conversation's previous and next image with ← and →, or a swipe.    |
 | [secret-keys](secret-keys/)                 | Add a secret by name, value now or later; agents ask for keys; `ultimate-secret` reads one back.   |
 | [pushover](pushover/)                       | Pushover notifications for questions, landings and @ultimate's reports while you are away.         |
 | [dream-defaults](dream-defaults/)           | Your thresholds for the two built-in dream automations, in every project, new ones included.       |
