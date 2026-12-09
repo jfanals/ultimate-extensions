@@ -82,6 +82,10 @@ test('an error result throws its message, so callers fail', async () => {
   })
 })
 
+test('never reports a pause: an OpenRouter 401 fails `ask` instead', async () => {
+  assert.equal(await openRouterClassify(runtime({}).fake, jev, respond(200)).paused(signal), false)
+})
+
 test('throws when Pi has no such model', async () => {
   const { fake, calls } = runtime({}, false)
   await assert.rejects(openRouterClassify(fake, jev, respond(200)).ask(request, signal), {

@@ -6,7 +6,8 @@ unchanged:
 
 - the `classify` service (`ClassifyApi`): `ask({ state, questions }, signal)` with `choice`, `noul` and `score`
   questions, answering `{ model, answers, usage: { inputTokens } }` with the same answer shapes (a `score` keeps its
-  `probabilities` and `legend`, a `noul` its probability);
+  `probabilities` and `legend`, a `noul` its probability), and `paused(signal)`, always `false`: an OpenRouter 401
+  fails `ask` instead;
 - the codemode prompt section, telling agents to call `models.classify` on OpenRouter with the `classify` model for
   many small judgments.
 

@@ -26,6 +26,9 @@ export function openRouterClassify(
   request = fetch,
 ): ClassifyService {
   return {
+    async paused() {
+      return false
+    },
     async ask({ state, questions }, signal) {
       const model = runtime.getModelOfType('classifier', provider, modelId)
       if (!model) throw new Error(`${provider}/${modelId} is not in Pi's model catalogue`)
